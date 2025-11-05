@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="uk" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bulking Coach</title>
+  <meta name="description" content="Персональний трекер харчування та набору м'язової маси для Артема" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] },
+          colors: {
+            brand: {
+              DEFAULT: '#22c55e',
+              50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',800:'#166534',900:'#14532d'
+            }
+          },
+          boxShadow: {
+            glow: '0 0 0 1px rgba(34,197,94,.4), 0 8px 30px rgba(34,197,94,.2)'
+          }
+        }
+      },
+      darkMode: ['class','[data-theme="dark"]']
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root{ --card:#ffffff; --bg:#f7f7fb; --text:#0f172a; --muted:#6b7280; --border:#e5e7eb }
+    [data-theme="dark"]{ --card:#0b1020; --bg:#070b16; --text:#e5e7eb; --muted:#94a3b8; --border:#1f2937 }
+    body{ background:var(--bg); color:var(--text) }
+    .card{ background:var(--card); border:1px solid var(--border) }
+    .tap{ transition:transform .05s ease; }
+    .tap:active{ transform:scale(.98) }
+  </style>
+</head>
+<body class="h-full min-h-screen"> 
+  <!-- Header -->
+  <header class="sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--card)]/80 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+      <button id="btn-sidebar" class="tap text-xl lg:hidden"><i class="fa-solid fa-bars"></i></button>
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-brand-500/15 grid place-items-center text-brand-500 shadow-glow"><i class="fa-solid fa-dumbbell"></i></div>
+        <strong>Bulking Coach</strong>
+        <span class="text-xs text-[var(--muted)] hidden sm:inline">персональний трекер</span>
+      </div>
+      <div class="ml-auto flex items-center gap-2">
+        <button id="themeToggle" class="tap px-3 py-1.5 rounded-xl border border-[var(--border)]"><i class="fa-solid fa-circle-half-stroke"></i></button>
+        <button id="btn-export" class="tap px-3 py-1.5 rounded-xl border border-[var(--border)]"><i class="fa-regular fa-file-pdf mr-1"></i> PDF тижня</button>
+        <button id="btn-login" class="tap px-3 py-1.5 rounded-xl bg-brand-500 text-white shadow-glow"><i class="fa-brands fa-google mr-2"></i><span data-auth="text">Увійти</span></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Shell -->
+  <div class="max-w-6xl mx-auto px-4 lg:grid lg:grid-cols-12 gap-6 mt-6">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="lg:col-span-3 card rounded-2xl p-4 lg:sticky lg:top-20 hidden lg:block">
+      <nav class="space-y-2">
+        <button data-nav="dashboard" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">🏠 Дашборд</button>
+        <button data-nav="calendar" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">📅 Календар</button>
+        <button data-nav="planner" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">🍽️ План харчування</button>
+        <button data-nav="log" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">✍️ Лог за день</button>
+        <button data-nav="training" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">💪 Тренування</button>
+        <button data-nav="recovery" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">🛌 Відновлення</button>
+        <button data-nav="settings" class="nav-btn w-full tap text-left px-3 py-2 rounded-xl hover:bg-brand-500/10">⚙️ Налаштування</button>
+      </nav>
+      <div class="mt-6 p-3 rounded-xl border border-[var(--border)] text-sm text-[var(--muted)]">
+        <div>🎯 Ціль: <span id="goalText" class="font-semibold">80 кг</span></div>
+        <div>Ккал/день: <span id="kcalTarget" class="font-semibold">—</span></div>
+        <div>Б/Ж/В: <span id="macroTarget" class="font-semibold">—</span></div>
+      </div>
+      <div class="mt-4 text-sm text-[var(--muted)]" id="motivation">Твій шлях тільки починається. Зроби перший лог сьогодні!</div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="lg:col-span-9 space-y-6" id="views">
+      <!-- Dashboard -->
+      <section id="view-dashboard" class="card rounded-2xl p-4">
+        <h2 class="text-xl font-semibold mb-2">Дашборд</h2>
+        <div class="grid md:grid-cols-3 gap-4">
+          <div class="rounded-xl p-4 border border-[var(--border)]">
+            <div class="text-sm text-[var(--muted)]">Сьогоднішній прогрес</div>
+            <div class="text-3xl font-bold" id="todayKcal">0 / 0 ккал</div>
+            <div class="text-sm" id="todayMacros">Б0 / Ж0 / В0 г</div>
+          </div>
+          <div class="rounded-xl p-4 border border-[var(--border)]">
+            <div class="text-sm text-[var(--muted)]">Вага</div>
+            <div class="flex items-center gap-2">
+              <div class="text-3xl font-bold" id="weightNow">65 кг</div>
+              <button id="btn-weight" class="tap px-2 py-1 border border-[var(--border)] rounded-lg text-xs">оновити</button>
+            </div>
+            <div class="text-xs text-[var(--muted)]">Ціль: 80 кг</div>
+          </div>
+          <div class="rounded-xl p-4 border border-[var(--border)]">
+            <div class="text-sm text-[var(--muted)]">Серія днів</div>
+            <div class="text-3xl font-bold" id="streak">0 🔥</div>
+            <div class="text-xs text-[var(--muted)]">логів підряд</div>
+          </div>
+        </div>
+        <div class="grid md:grid-cols-2 gap-6 mt-6">
+          <div class="rounded-xl p-4 border border-[var(--border)]">
+            <h3 class="font-semibold mb-2">Калорії за 14 днів</h3>
+            <canvas id="kcalChart" height="120"></canvas>
+          </div>
+          <div class="rounded-xl p-4 border border-[var(--border)]">
+            <h3 class="font-semibold mb-2">Вага тіла</h3>
+            <canvas id="weightChart" height="120"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Calendar -->
+      <section id="view-calendar" class="card rounded-2xl p-4 hidden">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-semibold">Календар харчування</h2>
+          <div class="flex items-center gap-2">
+            <button id="prevMonth" class="tap px-3 py-1.5 rounded-xl border border-[var(--border)]"><i class="fa-solid fa-chevron-left"></i></button>
+            <div id="monthLabel" class="min-w-[160px] text-center"></div>
+            <button id="nextMonth" class="tap px-3 py-1.5 rounded-xl border border-[var(--border)]"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-2"></div>
+      </section>
+
+      <!-- Planner -->
+      <section id="view-planner" class="card rounded-2xl p-4 hidden">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-semibold">Тижневий план харчування</h2>
+          <button id="btn-regenerate" class="tap px-3 py-1.5 rounded-xl border border-[var(--border)]">🔄 Оновити меню</button>
+        </div>
+        <p class="text-sm text-[var(--muted)] mt-1">Автоматично збалансовано під твої макроси. Натисни на прийом їжі, щоб залогувати.</p>
+        <div id="weekPlan" class="grid md:grid-cols-2 gap-4 mt-4"></div>
+      </section>
+
+      <!-- Day Log -->
+      <section id="view-log" class="card rounded-2xl p-4 hidden">
+        <h2 class="text-xl font-semibold mb-2">Лог харчування за день</h2>
+        <form id="logForm" class="grid md:grid-cols-4 gap-3">
+          <div>
+            <label class="text-sm">Калорії</label>
+            <input type="number" id="inKcal" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" placeholder="ккал" required />
+          </div>
+          <div>
+            <label class="text-sm">Білки (г)</label>
+            <input type="number" id="inP" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" placeholder="г" required />
+          </div>
+          <div>
+            <label class="text-sm">Жири (г)</label>
+            <input type="number" id="inF" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" placeholder="г" required />
+          </div>
+          <div>
+            <label class="text-sm">Вуглеводи (г)</label>
+            <input type="number" id="inC" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" placeholder="г" required />
+          </div>
+          <div class="md:col-span-3">
+            <label class="text-sm">Час прийому їжі</label>
+            <input type="datetime-local" id="inTime" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" />
+          </div>
+          <div class="self-end">
+            <button class="tap w-full px-4 py-2 rounded-xl bg-brand-500 text-white shadow-glow">Додати запис</button>
+          </div>
+        </form>
+        <div class="mt-4">
+          <h3 class="font-semibold mb-2">Сьогодні</h3>
+          <div id="todayList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- Training -->
+      <section id="view-training" class="card rounded-2xl p-4 hidden">
+        <h2 class="text-xl font-semibold">Програма тренувань</h2>
+        <p class="text-sm text-[var(--muted)] mb-3">PPL (Push/Pull/Legs), 3 дні на тиждень. Обери інтенсивність.</p>
+        <div class="flex gap-2 mb-3">
+          <select id="trainLevel" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent">
+            <option value="easy">Легка</option>
+            <option value="medium" selected>Середня</option>
+            <option value="hard">Важка</option>
+          </select>
+          <button id="saveTrain" class="tap px-3 py-2 rounded-xl border border-[var(--border)]">Зберегти вибір</button>
+        </div>
+        <div id="trainPlan" class="grid md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- Recovery -->
+      <section id="view-recovery" class="card rounded-2xl p-4 hidden">
+        <h2 class="text-xl font-semibold">Відновлення</h2>
+        <ul class="list-disc ml-6 space-y-2">
+          <li>Сон: 8–9 год/добу, відбій до 23:00.</li>
+          <li>Вода: 35–40 мл/кг → 2.3–2.6 л/день. Плюс 0.5 л у дні тренувань.</li>
+          <li>Добавки: креатин 3–5 г/день, віт. D у зимовий період (за рекомендацією лікаря), омега‑3 1–2 г/день.</li>
+          <li>Харчування навколо тренування: вуглеводи 60–90 г + білок 25–35 г за 1–2 год до/після.</li>
+          <li>Легка розминка/заминка, мобільність 10 хв.</li>
+        </ul>
+      </section>
+
+      <!-- Settings -->
+      <section id="view-settings" class="card rounded-2xl p-4 hidden">
+        <h2 class="text-xl font-semibold">Налаштування та цілі</h2>
+        <form id="settingsForm" class="grid md:grid-cols-3 gap-3">
+          <div>
+            <label class="text-sm">Цільові калорії (ккал)</label>
+            <input id="setKcal" type="number" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" />
+          </div>
+          <div>
+            <label class="text-sm">Білки (г)</label>
+            <input id="setP" type="number" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" />
+          </div>
+          <div>
+            <label class="text-sm">Жири (г)</label>
+            <input id="setF" type="number" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" />
+          </div>
+          <div>
+            <label class="text-sm">Вуглеводи (г)</label>
+            <input id="setC" type="number" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" />
+          </div>
+          <div>
+            <label class="text-sm">Поточна вага (кг)</label>
+            <input id="setWeight" type="number" step="0.1" class="w-full mt-1 px-3 py-2 rounded-xl border border-[var(--border)] bg-transparent" />
+          </div>
+          <div class="self-end">
+            <button class="tap w-full px-4 py-2 rounded-xl bg-brand-500 text-white shadow-glow">Зберегти</button>
+          </div>
+        </form>
+        <div class="mt-4">
+          <h3 class="font-semibold mb-2">Дозволені продукти (база)</h3>
+          <div id="allowedFoods" class="text-sm text-[var(--muted)]"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    // ---------- Firebase ----------
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-analytics.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBR8BibIsDDB1HbXrJabmFBbuW3RVsPsRE",
+      authDomain: "gym-database-cac1c.firebaseapp.com",
+      projectId: "gym-database-cac1c",
+      storageBucket: "gym-database-cac1c.firebasestorage.app",
+      messagingSenderId: "555071727023",
+      appId: "1:555071727023:web:aa99147f845336e3653b5a",
+      measurementId: "G-RS88VRJB9M"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    getAnalytics(app);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // ---------- Personal Defaults (from your data) ----------
+    // Assumption: male; activity factor ~1.6; surplus 15%
+    const defaults = {
+      age: 16, height: 184, weight: 65, goalWeight: 80,
+      kcal: 3174, p: 143, f: 65, c: 504,
+      allowedFoods: [
+        'Куряче філе','Індичка','Яйця','Творог 5%','Йогурт грецький','Рис басматі','Вівсянка','Кускус','Цільнозерновий хліб','Картопля','Макарони тверді','Овочі (броколі, морква, огірок, салат)','Фрукти (банан, яблуко, ягоди)','Оливкова олія','Горіхи/арахісова паста','Сир пармезан','Молоко/напій злаковий','Протеїн (за потреби)'
+      ],
+      trainingLevel: 'medium'
+    };
+
+    // ---------- UI Helpers ----------
+    const $ = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+    const fmt = n => new Intl.NumberFormat('uk-UA').format(Math.round(n));
+    const todayKey = () => new Date().toISOString().slice(0,10);
+
+    const views = ['dashboard','calendar','planner','log','training','recovery','settings'];
+    $$('#sidebar .nav-btn').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.nav)));
+    $('#btn-sidebar')?.addEventListener('click',()=>{
+      const a = $('#sidebar');
+      a.classList.toggle('hidden');
+    })
+
+    function showView(id){
+      views.forEach(v=>$('#view-'+v)?.classList.add('hidden'));
+      $('#view-'+id)?.classList.remove('hidden');
+      // update active style
+      $$('#sidebar .nav-btn').forEach(b=>b.classList.toggle('bg-brand-500/10', b.dataset.nav===id));
+    }
+
+    // Theme
+    const themeToggle = $('#themeToggle');
+    themeToggle.addEventListener('click',()=>{
+      const dark = document.documentElement.getAttribute('data-theme')==='dark';
+      document.documentElement.setAttribute('data-theme', dark? 'light':'dark');
+      localStorage.setItem('theme', dark? 'light':'dark');
+    });
+    (function(){
+      const t = localStorage.getItem('theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+
+    // ---------- Auth ----------
+    const btnLogin = $('#btn-login');
+    btnLogin.addEventListener('click', async ()=>{
+      if(auth.currentUser){ await signOut(auth); return; }
+      const provider = new GoogleAuthProvider();
+      // Optional: restrict to your Google account domain/email later; for now store under UID
+      await signInWithPopup(auth, provider);
+    });
+
+    onAuthStateChanged(auth, async (user)=>{
+      // --- Email whitelist ---
+      if (user && user.email !== "lvivartemlviv@gmail.com") {
+        await signOut(auth);
+        alert("Access denied: this app is only for Artem.");
+        return;
+      }
+      const t = $('[data-auth="text"]');
+      if(user){
+        t.textContent = 'Вийти';
+        btnLogin.classList.remove('bg-brand-500');
+        btnLogin.classList.add('border','border-[var(--border)]');
+        await ensureProfile(user.uid);
+        loadEverything(user.uid);
+      }else{
+        t.textContent = 'Увійти';
+      }
+    });
+
+    async function ensureProfile(uid){
+      const ref = doc(db,'users',uid);
+      const snap = await getDoc(ref);
+      if(!snap.exists()){
+        await setDoc(ref, {
+          created: Date.now(),
+          ...defaults,
+          weightHistory: [{ts: Date.now(), kg: defaults.weight}]
+        });
+      }
+    }
+
+    // ---------- State ----------
+    const state = { profile:null, entriesToday:[], kcalChart:null, weightChart:null, weekPlan:null };
+
+    async function loadEverything(uid){
+      await loadProfile(uid);
+      await loadTodayEntries(uid);
+      await renderDashboard();
+      renderCalendar();
+      await loadWeekPlan(uid);
+      renderTraining();
+      renderSettings();
+    }
+
+    async function loadProfile(uid){
+      const snap = await getDoc(doc(db,'users',uid));
+      state.profile = snap.data();
+      // UI header box
+      $('#kcalTarget').textContent = fmt(state.profile.kcal);
+      $('#macroTarget').textContent = `Б${fmt(state.profile.p)} / Ж${fmt(state.profile.f)} / В${fmt(state.profile.c)}`;
+      $('#goalText').textContent = `${state.profile.goalWeight} кг`;
+      $('#weightNow').textContent = `${state.profile.weight} кг`;
+      fillAllowedFoods(state.profile.allowedFoods);
+    }
+
+    function fillAllowedFoods(list){
+      $('#allowedFoods').innerHTML = list.map(x=>`<span class="inline-block px-2 py-1 rounded-lg border border-[var(--border)] mr-1 mb-1">${x}</span>`).join('');
+    }
+
+    async function loadTodayEntries(uid){
+      const qRef = query(collection(db,'users',uid,'entries'), where('date','==', todayKey()), orderBy('ts','asc'));
+      const snaps = await getDocs(qRef);
+      state.entriesToday = snaps.docs.map(d=>({id:d.id, ...d.data()}));
+      renderTodayList();
+    }
+
+    // ---------- Dashboard Render ----------
+    async function renderDashboard(){
+      const totals = state.entriesToday.reduce((a,e)=>({k:a.k+e.kcal,p:a.p+e.p,f:a.f+e.f,c:a.c+e.c}),{k:0,p:0,f:0,c:0});
+      $('#todayKcal').textContent = `${fmt(totals.k)} / ${fmt(state.profile.kcal)} ккал`;
+      $('#todayMacros').textContent = `Б${fmt(totals.p)} / Ж${fmt(totals.f)} / В${fmt(totals.c)} г`;
+      $('#streak').textContent = `${await computeStreak()} 🔥`;
+      renderCharts();
+    }
+
+    async function computeStreak(){
+      const uid = auth.currentUser?.uid; if(!uid) return 0;
+      // look back until a day with 0 entries
+      let count = 0; let d = new Date();
+      for(let i=0;i<60;i++){
+        const key = d.toISOString().slice(0,10);
+        const snaps = await getDocs(query(collection(db,'users',uid,'entries'), where('date','==',key), limit(1)));
+        if(snaps.empty) break; else count++;
+        d.setDate(d.getDate()-1);
+      }
+      $('#motivation').textContent = count>=3? '🔥 Красавчик! Продовжуй серію та тримай темп.' : 'Зроби лог сьогодні — маленькі кроки будують велику форму.';
+      return count;
+    }
+
+    function renderCharts(){
+      const ctx1 = $('#kcalChart'); const ctx2 = $('#weightChart');
+      // Fetch last 14 days kcal totals from Firestore
+      (async()=>{
+        const uid = auth.currentUser?.uid; if(!uid) return;
+        const data = [];
+        for(let i=13;i>=0;i--){
+          const d = new Date(); d.setDate(d.getDate()-i);
+          const key = d.toISOString().slice(0,10);
+          const snaps = await getDocs(query(collection(db,'users',uid,'entries'), where('date','==',key)));
+          let total = 0; snaps.forEach(s=> total += s.data().kcal);
+          data.push({label:key.slice(5), kcal: total});
+        }
+        state.kcalChart?.destroy();
+        state.kcalChart = new Chart(ctx1, {
+          type:'line', data:{ labels: data.map(x=>x.label), datasets:[{ label:'ккал', data: data.map(x=>x.kcal)}]}, options:{ responsive:true, plugins:{legend:{display:false}} }
+        });
+      })();
+      // Weight chart
+      const wh = (state.profile.weightHistory||[]).slice(-20);
+      state.weightChart?.destroy();
+      state.weightChart = new Chart(ctx2, {
+        type:'line', data:{ labels: wh.map(x=> new Date(x.ts).toLocaleDateString('uk-UA',{month:'2-digit',day:'2-digit'})), datasets:[{ label:'кг', data: wh.map(x=>x.kg)}]}, options:{ responsive:true, plugins:{legend:{display:false}} }
+      });
+    }
+
+    // ---------- Calendar ----------
+    const cal = { month: new Date().getMonth(), year: new Date().getFullYear() };
+    $('#prevMonth').addEventListener('click',()=>{ shiftMonth(-1); });
+    $('#nextMonth').addEventListener('click',()=>{ shiftMonth(1); });
+
+    function shiftMonth(delta){
+      cal.month += delta;
+      if(cal.month<0){ cal.month=11; cal.year--; }
+      if(cal.month>11){ cal.month=0; cal.year++; }
+      renderCalendar();
+    }
+
+    async function renderCalendar(){
+      const first = new Date(cal.year, cal.month, 1);
+      const startDay = (first.getDay()+6)%7; // Monday first
+      const days = new Date(cal.year, cal.month+1, 0).getDate();
+      $('#monthLabel').textContent = first.toLocaleDateString('uk-UA',{month:'long', year:'numeric'});
+      const grid = $('#calendarGrid'); grid.innerHTML='';
+      for(let i=0;i<startDay;i++) grid.append(childDay(null,true));
+      for(let d=1; d<=days; d++) grid.append(childDay(d,false));
+    }
+
+    function childDay(day, empty){
+      const el = document.createElement('div');
+      el.className = 'rounded-xl border border-[var(--border)] p-2 min-h-[90px]';
+      if(empty){ el.classList.add('opacity-40'); return el; }
+      const date = new Date(cal.year, cal.month, day).toISOString().slice(0,10);
+      el.innerHTML = `<div class="text-xs text-[var(--muted)]">${day}</div><div class="text-sm mt-1" id="cal-${date}">—</div>`;
+      fetchDayTotal(date).then(t=>{
+        $('#cal-'+date).textContent = t? `${fmt(t)} ккал` : '—';
+      });
+      el.addEventListener('click',()=>{
+        showView('log');
+        // prefill chosen day
+        $('#inTime').value = date+ 'T12:00';
+      })
+      return el;
+    }
+
+    async function fetchDayTotal(key){
+      const uid = auth.currentUser?.uid; if(!uid) return 0;
+      const snaps = await getDocs(query(collection(db,'users',uid,'entries'), where('date','==',key)));
+      let sum=0; snaps.forEach(s=> sum+= s.data().kcal);
+      return sum;
+    }
+
+    // ---------- Day Log ----------
+    $('#logForm').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+      const kcal = +$('#inKcal').value; const p= +$('#inP').value; const f= +$('#inF').value; const c= +$('#inC').value;
+      const when = $('#inTime').value? new Date($('#inTime').value) : new Date();
+      const entry = { kcal, p, f, c, ts: when.getTime(), date: when.toISOString().slice(0,10) };
+      await addDoc(collection(db,'users',uid,'entries'), entry);
+      await loadTodayEntries(uid);
+      await renderDashboard();
+      $('#inKcal').value=$('#inP').value=$('#inF').value=$('#inC').value='';
+    });
+
+    function renderTodayList(){
+      const box = $('#todayList');
+      if(!state.entriesToday.length){ box.innerHTML = '<div class="text-sm text-[var(--muted)]">Записів немає</div>'; return; }
+      box.innerHTML = state.entriesToday.map(e=>`
+        <div class="flex items-center justify-between rounded-xl border border-[var(--border)] p-2">
+          <div class="text-sm">
+            <div class="font-medium">${fmt(e.kcal)} ккал</div>
+            <div class="text-[var(--muted)]">Б${fmt(e.p)} / Ж${fmt(e.f)} / В${fmt(e.c)} | ${new Date(e.ts).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</div>
+          </div>
+        </div>`).join('');
+    }
+
+    // ---------- Week Planner ----------
+    const baseMeals = {
+      breakfast: [
+        {name:'Йогурт грецький + мюслі + банан', kcal:550, p:35, f:15, c:75, recipe:'300 г йогурту, 60 г мюслів, 1 банан, 1 ст.л. меду'},
+        {name:'Омлет з тостами', kcal:600, p:40, f:22, c:60, recipe:'3 яйця + 150 г білків, 2 тости, 10 г масла, овочі'},
+        {name:'Вівсянка на молоці + арахісова паста', kcal:650, p:30, f:20, c:95, recipe:'100 г вівсянки, 300 мл молока, 20 г пасти, ягоди'}
+      ],
+      snack: [
+        {name:'Смузі (молоко+банан+овес+сироватка)', kcal:450, p:35, f:8, c:60, recipe:'300 мл молока, 1 банан, 40 г вівсянки, 30 г протеїну'},
+        {name:'Творог з ягодами', kcal:350, p:30, f:5, c:40, recipe:'250 г творогу 5%, ягоди, мед'},
+        {name:'Сендвіч з індичкою', kcal:400, p:28, f:8, c:55, recipe:'2 скибки хліба, 100 г індички, сир, салат'}
+      ],
+      lunch: [
+        {name:'Курка + рис + овочі', kcal:800, p:55, f:18, c:105, recipe:'200 г філе, 120 г сухого рису, овочі, 10 г олії'},
+        {name:'Паста болоньєзе', kcal:850, p:45, f:25, c:110, recipe:'120 г макаронів, 150 г фаршу, томати, сир 20 г'},
+        {name:'Лосось + картопля + салат', kcal:820, p:42, f:30, c:90, recipe:'180 г лосося, 300 г картоплі, салат, 10 г олії'}
+      ],
+      snack2: [
+        {name:'Йогурт + гранола', kcal:350, p:20, f:8, c:50, recipe:'200 г йогурту, 40 г граноли'},
+        {name:'Фрукти + горіхи', kcal:350, p:8, f:16, c:45, recipe:'яблуко/банан, 30 г горіхів'},
+        {name:'Протеїн + банан', kcal:300, p:25, f:2, c:40, recipe:'шейк 30 г + банан'}
+      ],
+      dinner: [
+        {name:'Індичка + кускус + овочі', kcal:700, p:50, f:15, c:95, recipe:'200 г індички, 100 г кускусу сухого, овочі'},
+        {name:'Тунець + рис + салат', kcal:680, p:48, f:12, c:95, recipe:'150 г тунця, 100 г рису, зелень'},
+        {name:'Стейк + рис/картопля', kcal:750, p:45, f:25, c:90, recipe:'200 г яловичини, гарнір на вибір'}
+      ],
+      night: [
+        {name:'Творог перед сном', kcal:250, p:25, f:5, c:20, recipe:'200 г творогу 5%'}
+      ]
+    };
+
+    function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+    async function generateWeekPlan(){
+      const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+      const plan = days.map(()=>({
+        breakfast: pick(baseMeals.breakfast),
+        snack: pick(baseMeals.snack),
+        lunch: pick(baseMeals.lunch),
+        snack2: pick(baseMeals.snack2),
+        dinner: pick(baseMeals.dinner),
+        night: pick(baseMeals.night)
+      }));
+      // store
+      const uid = auth.currentUser?.uid; if(!uid) return plan;
+      await setDoc(doc(db,'users',uid,'weekly','current'), { ts: Date.now(), plan });
+      return plan;
+    }
+
+    async function loadWeekPlan(uid){
+      const snap = await getDoc(doc(db,'users',uid,'weekly','current'));
+      if(!snap.exists() || Date.now()-snap.data().ts > 7*24*3600*1000){
+        state.weekPlan = await generateWeekPlan();
+      }else{ state.weekPlan = snap.data().plan; }
+      renderWeekPlan();
+    }
+
+    function renderWeekPlan(){
+      const days = ['Понеділок','Вівторок','Середа','Четвер','Пʼятниця','Субота','Неділя'];
+      const box = $('#weekPlan');
+      box.innerHTML = days.map((d,i)=>{
+        const day = state.weekPlan?.[i];
+        const total = ['breakfast','snack','lunch','snack2','dinner','night'].reduce((a,k)=>{const m=day[k]; return {k:a.k+m.kcal,p:a.p+m.p,f:a.f+m.f,c:a.c+m.c}}, {k:0,p:0,f:0,c:0});
+        return `<div class="rounded-xl border border-[var(--border)] p-3">
+          <div class="flex items-center justify-between"><h4 class="font-semibold">${d}</h4><div class="text-sm text-[var(--muted)]">${fmt(total.k)} ккал</div></div>
+          ${['breakfast','snack','lunch','snack2','dinner','night'].map(key=>{
+            const m = day[key];
+            return `<div class="mt-2 p-2 rounded-lg border border-[var(--border)] flex items-center justify-between">
+              <div>
+                <div class="font-medium">${m.name}</div>
+                <div class="text-xs text-[var(--muted)]">${m.recipe}</div>
+                <div class="text-xs">Б${m.p} / Ж${m.f} / В${m.c} • ${m.kcal} ккал</div>
+              </div>
+              <button class="tap px-2 py-1 rounded-lg border border-[var(--border)] text-xs" data-log='${JSON.stringify(m)}'>Залогувати</button>
+            </div>`
+          }).join('')}
+        </div>`
+      }).join('');
+
+      // attach log buttons
+      box.querySelectorAll('button[data-log]').forEach(btn=>{
+        btn.addEventListener('click', async ()=>{
+          const meal = JSON.parse(btn.getAttribute('data-log'));
+          const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+          await addDoc(collection(db,'users',uid,'entries'), {
+            kcal: meal.kcal, p: meal.p, f: meal.f, c: meal.c,
+            ts: Date.now(), date: todayKey(), note: meal.name
+          });
+          await loadTodayEntries(uid); await renderDashboard();
+        })
+      })
+    }
+
+    $('#btn-regenerate').addEventListener('click', async ()=>{
+      const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+      state.weekPlan = await generateWeekPlan();
+      renderWeekPlan();
+    })
+
+    // ---------- Weight update ----------
+    $('#btn-weight').addEventListener('click', async ()=>{
+      const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+      const kg = +prompt('Нова вага (кг):', state.profile.weight);
+      if(!kg) return;
+      state.profile.weight = kg;
+      await updateDoc(doc(db,'users',uid), { weight: kg, weightHistory: [...(state.profile.weightHistory||[]), {ts: Date.now(), kg}] });
+      $('#weightNow').textContent = `${kg} кг`;
+      renderCharts();
+    })
+
+    // ---------- Settings ----------
+    function renderSettings(){
+      $('#setKcal').value = state.profile.kcal;
+      $('#setP').value = state.profile.p;
+      $('#setF').value = state.profile.f;
+      $('#setC').value = state.profile.c;
+      $('#setWeight').value = state.profile.weight;
+    }
+
+    $('#settingsForm').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+      const upd = { kcal:+$('#setKcal').value, p:+$('#setP').value, f:+$('#setF').value, c:+$('#setC').value, weight:+$('#setWeight').value };
+      await updateDoc(doc(db,'users',uid), upd);
+      Object.assign(state.profile, upd);
+      await renderDashboard();
+      $('#kcalTarget').textContent = fmt(upd.kcal);
+      $('#macroTarget').textContent = `Б${fmt(upd.p)} / Ж${fmt(upd.f)} / В${fmt(upd.c)}`;
+    })
+
+    // ---------- Training plans ----------
+    const plans = {
+      easy: {
+        'Push': ['Жим гантелей 3x10','Віджимання 3x12','Жим на плечі 3x10','Трицепс на блоці 3x12'],
+        'Pull': ['Тяга верхнього блоку 3x10','Тяга гантелі в нахилі 3x10','Згинання біцепса 3x12','Гіперекстензія 3x12'],
+        'Legs': ['Присідання 3x10','Жим ногами 3x12','Випади 3x10/нога','Підйом на ікри 3x15']
+      },
+      medium: {
+        'Push': ['Жим штанги 4x6‑8','Жим гантелей на нахилі 3x8‑10','Жим Арнольда 3x8‑10','Французький жим 3x10'],
+        'Pull': ['Підтягування 4xAMRAP','Тяга штанги 4x6‑8','Тяга на блоці вузько 3x10','Молотки 3x10'],
+        'Legs': ['Присідання 4x6‑8','Румунська тяга 4x8','Жим ногами 3x10','Планка 3x45с']
+      },
+      hard: {
+        'Push': ['Жим штанги 5x5','Бруси з вагою 4x6‑8','Жим над головою 5x5','Віджимання з вагою 3xAMRAP'],
+        'Pull': ['Підтягування з вагою 5x5','Тяга штанги Pendlay 5x5','Підйом штанги на біцепс 4x6‑8','Хват рушником 3xAMRAP'],
+        'Legs': ['Присідання 5x5','Тяга класична 5x3‑5','Випади з вагою 4x8/нога','Ходьба фермера 3x30м']
+      }
+    }
+
+    function renderTraining(){
+      const lvl = state.profile.trainingLevel || 'medium';
+      $('#trainLevel').value = lvl;
+      const plan = plans[lvl];
+      const box = $('#trainPlan'); box.innerHTML = '';
+      Object.entries(plan).forEach(([day,items])=>{
+        const col = document.createElement('div');
+        col.className = 'rounded-xl border border-[var(--border)] p-3';
+        col.innerHTML = `<h4 class="font-semibold mb-2">${day}</h4>` + items.map(it=>`<div class="text-sm">• ${it}</div>`).join('');
+        box.append(col);
+      })
+    }
+
+    $('#saveTrain').addEventListener('click', async ()=>{
+      const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+      const level = $('#trainLevel').value;
+      await updateDoc(doc(db,'users',uid), { trainingLevel: level });
+      state.profile.trainingLevel = level; renderTraining();
+    })
+
+    // ---------- PDF Export ----------
+    $('#btn-export').addEventListener('click', async ()=>{
+      const { jsPDF } = window.jspdf;
+      const docu = new jsPDF();
+      const uid = auth.currentUser?.uid; if(!uid){ alert('Спочатку увійди.'); return; }
+      const profile = state.profile; const plan = state.weekPlan;
+      docu.setFontSize(16); docu.text('Тижневий план харчування — Artem', 10, 14);
+      docu.setFontSize(11);
+      docu.text(`Ккал: ${profile.kcal} | Б/Ж/В: ${profile.p}/${profile.f}/${profile.c} | Вага: ${profile.weight} → ${profile.goalWeight}`, 10, 22);
+      let y = 30;
+      const days = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+      for(let i=0;i<7;i++){
+        const d = plan[i];
+        docu.setFont(undefined,'bold'); docu.text(days[i], 10, y); docu.setFont(undefined,'normal');
+        const lines = ['breakfast','snack','lunch','snack2','dinner','night'].map(k=> d[k].name + ` (${d[k].kcal} ккал)`);
+        lines.forEach(line=>{ docu.text('- '+line, 24, y); y += 6; });
+        y += 2; if(y>270){ docu.addPage(); y = 14; }
+      }
+      docu.save('Artem_Bulking_Week.pdf');
+    })
+
+    // ---------- Navigation default ----------
+    showView('dashboard');
+
+  </script>
+</body>
+</html>
